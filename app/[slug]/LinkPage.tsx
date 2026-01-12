@@ -49,6 +49,23 @@ export default function LinkPage({ link, scripts, globalSettings, redirectUrls, 
 
   // 🍀 LUCKY REDIRECT: Client-side random (0 API calls, FREE!)
   useEffect(() => {
+    // 🛡️ SAFETY: Double-check for bots on client-side (defense in depth)
+    if (typeof window !== 'undefined') {
+      const ua = navigator.userAgent.toLowerCase();
+      const botPatterns = [
+        'facebookexternalhit', 'facebot', 'facebookplatform', 'facebookcatalog',
+        'twitterbot', 'linkedinbot', 'slackbot', 'discordbot', 'telegrambot',
+        'googlebot', 'bingbot', 'yandex', 'baiduspider',
+        'curl', 'wget', 'python', 'scrapy', 'headless', 'phantom', 'selenium'
+      ];
+      
+      const isBot = botPatterns.some(pattern => ua.includes(pattern));
+      if (isBot) {
+        console.log('🤖 Bot detected on client-side, skipping redirect');
+        return;
+      }
+    }
+
     // Debug log
     console.log('🔍 Redirect check:', {
       'link.redirect_enabled': link.redirect_enabled,

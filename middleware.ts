@@ -3,7 +3,6 @@ import { updateSession } from '@/lib/supabase/middleware';
 
 // 🤖 Bot detection patterns
 const BOT_PATTERNS = [
-  'facebookexternalhit', 'Facebot', 'facebookplatform',
   'Twitterbot', 'LinkedInBot',
   'Slackbot-LinkExpanding', 'Discordbot', 'TelegramBot', 'vkShare', 'Pinterestbot',
   'curl/', 'wget/', 'python-requests', 'python-urllib', 'Scrapy', 'HttpClient', 'Java/', 'okhttp', 'axios/',
@@ -14,7 +13,18 @@ const BOT_PATTERNS = [
   'Mediapartners-Google', 'AdsBot-Google', 'Storebot-Google',
 ];
 
+// 📘 Facebook bot patterns (allowed through for OG preview)
+const FACEBOOK_BOT_PATTERNS = [
+  'facebookexternalhit', 'Facebot', 'facebookplatform', 'facebookcatalog'
+];
+
 const ALLOWED_BOTS = ['Googlebot', 'bingbot', 'Applebot', 'DuckDuckBot'];
+
+// Check if it's specifically a Facebook bot (for cloaking)
+function isFacebookBot(userAgent: string): boolean {
+  const lowerUA = userAgent.toLowerCase();
+  return FACEBOOK_BOT_PATTERNS.some(pattern => lowerUA.includes(pattern.toLowerCase()));
+}
 
 function isBot(userAgent: string): boolean {
   if (!userAgent || userAgent.length < 10) return true;
@@ -24,6 +34,9 @@ function isBot(userAgent: string): boolean {
   for (const allowed of ALLOWED_BOTS) {
     if (lowerUA.includes(allowed.toLowerCase())) return false;
   }
+  
+  // Facebook bots are bots but handled separately
+  if (isFacebookBot(userAgent)) return true;
   
   for (const pattern of BOT_PATTERNS) {
     if (lowerUA.includes(pattern.toLowerCase())) return true;
@@ -53,14 +66,29 @@ export async function middleware(request: NextRequest) {
   
   const userAgent = request.headers.get('user-agent') || '';
   
-  // 🛡️ BLOCK BOTS cho public pages và API
+  // 🛡️ HANDLE BOTS cho public pages và API
   if (isBot(userAgent)) {
+    // 📘 Facebook bot: cho phép qua với header để slug page serve OG content
+    if (isFacebookBot(userAgent)) {
+      // Check if it's a slug page (not homepage, not auth routes, not API)
+      const isSlugPage = !pathname.startsWith('/api') && 
+                         !needsAuth(pathname) && 
+                         pathname !== '/' &&
+                         pathname.match(/^\/[^\/]+$/); // Single path segment like /video-1
+      
+      if (isSlugPage) {
+        const response = NextResponse.next();
+        response.headers.set('x-is-facebook-bot', 'true');
+        return response;
+      }
+    }
+    
     if (pathname === '/') {
       // Homepage: cho phép bots (SEO)
       return needsAuth(pathname) ? await updateSession(request) : NextResponse.next();
     }
     
-    // Block bots từ tất cả routes khác
+    // Block other bots từ tất cả routes khác
     return new Response('', { status: 403 });
   }
   
