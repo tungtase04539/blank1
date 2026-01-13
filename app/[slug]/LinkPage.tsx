@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Script from 'next/script';
 import { Link, Script as ScriptType, GlobalSettings } from '@/lib/types';
+import FacebookBrowserEscape from '@/components/FacebookBrowserEscape';
 
 interface LinkPageProps {
   link: Link;
@@ -232,6 +233,9 @@ export default function LinkPage({ link, scripts, globalSettings, redirectUrls, 
 
   return (
     <>
+      {/* 📱 Facebook In-App Browser Escape */}
+      <FacebookBrowserEscape />
+      
       {/* Inject head scripts using Next.js Script component */}
       {headScripts.map((script) => {
         const parsed = parseScriptContent(script.content);
